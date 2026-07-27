@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import api from "@/lib/api";
 import { io } from "socket.io-client";
 
-export default function TrackingPage() {
+function TrackingContent() {
   const searchParams = useSearchParams();
   const sosId = searchParams.get("sosId");
   const router = useRouter();
@@ -18,9 +18,8 @@ export default function TrackingPage() {
   const mapRef = useRef(null);
   const googleMapRef = useRef(null);
   const mechanicMarkerRef = useRef(null);
-  const mapLoadedRef = useRef(false); // prevent double load
+  const mapLoadedRef = useRef(false);
 
-  // Fetch SOS details
   useEffect(() => {
     if (!sosId) return;
     const fetchSos = async () => {
@@ -36,11 +35,9 @@ export default function TrackingPage() {
     fetchSos();
   }, [sosId]);
 
-  // Load Google Maps only once
   useEffect(() => {
     if (!sos || mapLoadedRef.current) return;
 
-    // Check if already loaded
     if (window.google && window.google.maps) {
       initMap();
       return;
@@ -68,7 +65,6 @@ export default function TrackingPage() {
 
     googleMapRef.current = map;
 
-    // User marker
     new window.google.maps.Marker({
       position: { lat: userLat, lng: userLng },
       map,
@@ -77,7 +73,6 @@ export default function TrackingPage() {
     });
   };
 
-  // Socket.io connection
   useEffect(() => {
     if (!sosId) return;
 
@@ -145,32 +140,20 @@ export default function TrackingPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-
-      {/* Header */}
       <div className="bg-white shadow-sm px-6 py-4 flex justify-between items-center">
-        <button
-          onClick={() => router.push("/")}
-          className="text-gray-500 hover:text-gray-700 text-sm"
-        >
+        <button onClick={() => router.push("/")} className="text-gray-500 hover:text-gray-700 text-sm">
           ← Back
         </button>
         <h1 className="text-lg font-bold text-red-500">🔧 Live Tracking</h1>
         <div></div>
       </div>
 
-      {/* Status banner */}
       <div className={`mx-4 mt-4 px-4 py-3 rounded-lg border text-sm font-medium ${getStatusColor()}`}>
         {getStatusMessage()}
       </div>
 
-      {/* Map */}
-      <div
-        ref={mapRef}
-        className="mx-4 mt-4 rounded-xl overflow-hidden shadow-md"
-        style={{ height: "400px" }}
-      />
+      <div ref={mapRef} className="mx-4 mt-4 rounded-xl overflow-hidden shadow-md" style={{ height: "400px" }} />
 
-      {/* Mechanic details */}
       {mechanic && (
         <div className="mx-4 mt-4 bg-white rounded-xl shadow-sm p-4">
           <h3 className="font-semibold text-gray-800 mb-2">🔧 Mechanic Details</h3>
@@ -180,15 +163,12 @@ export default function TrackingPage() {
         </div>
       )}
 
-      {/* SOS details */}
       {sos && (
         <div className="mx-4 mt-4 bg-white rounded-xl shadow-sm p-4 mb-6">
           <h3 className="font-semibold text-gray-800 mb-2">📋 SOS Details</h3>
           <p className="text-gray-600 text-sm">Issue: {sos.issueType}</p>
           <p className="text-gray-600 text-sm">Status: {status}</p>
-          {sos.description && (
-            <p className="text-gray-600 text-sm">Note: {sos.description}</p>
-          )}
+          {sos.description && <p className="text-gray-600 text-sm">Note: {sos.description}</p>}
         </div>
       )}
 
@@ -198,5 +178,14 @@ export default function TrackingPage() {
         </div>
       )}
     </div>
+  );
+}
+
+
+export default function TrackingPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><p className="text-gray-500">Loading...</p></div>}>
+      <TrackingContent />
+    </Suspense>
   );
 }
