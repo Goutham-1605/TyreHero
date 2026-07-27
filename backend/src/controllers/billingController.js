@@ -1,5 +1,5 @@
 const SosRequest = require("../models/SosRequest");
-const Shop = require("../models/Shop");
+const Shop = require("../models/shop");
 const haversineDistance = require("../utils/haversine");
 
 
