@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useEffect, useState, useRef, Suspense } from "react";
+import { useSearchParams, useRouter } from "react";
 import api from "@/lib/api";
 import { io } from "socket.io-client";
 
-export default function MechanicActivePage() {
+
+function ActiveJobContent() {
   const searchParams = useSearchParams();
   const sosId = searchParams.get("sosId");
   const router = useRouter();
@@ -50,9 +51,6 @@ export default function MechanicActivePage() {
     });
   };
 
-  // Start sending location every 3 seconds
-  // CS concept: setInterval — repeatedly executes a function
-  // every N milliseconds — like a heartbeat
   const startSendingLocation = () => {
     setSending(true);
 
@@ -65,7 +63,7 @@ export default function MechanicActivePage() {
             socketRef.current.emit("mechanic_location", {
               sosId,
               lat: latitude,
-              lng: longitude
+              lng: longitude,
             });
             console.log(`Sent location: ${latitude}, ${longitude}`);
           }
@@ -110,8 +108,6 @@ export default function MechanicActivePage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-
-      {/* Header */}
       <div className="bg-white shadow-sm px-6 py-4 flex justify-between items-center">
         <button
           onClick={() => router.push("/mechanic")}
@@ -124,33 +120,31 @@ export default function MechanicActivePage() {
       </div>
 
       <div className="max-w-md mx-auto px-4 py-6">
-
-        {/* Current status */}
         <div className="bg-white rounded-xl shadow-sm p-4 mb-6">
           <h3 className="font-semibold text-gray-800 mb-1">Current Status</h3>
-          <span className={`text-sm font-medium px-3 py-1 rounded-full ${
-            status === "ACCEPTED" ? "bg-blue-100 text-blue-700" :
-            status === "EN_ROUTE" ? "bg-yellow-100 text-yellow-700" :
-            status === "ARRIVED" ? "bg-purple-100 text-purple-700" :
-            "bg-green-100 text-green-700"
-          }`}>
+          <span
+            className={`text-sm font-medium px-3 py-1 rounded-full ${
+              status === "ACCEPTED"
+                ? "bg-blue-100 text-blue-700"
+                : status === "EN_ROUTE"
+                ? "bg-yellow-100 text-yellow-700"
+                : status === "ARRIVED"
+                ? "bg-purple-100 text-purple-700"
+                : "bg-green-100 text-green-700"
+            }`}
+          >
             {status}
           </span>
         </div>
 
-        {/* User details */}
         {sos && (
           <div className="bg-white rounded-xl shadow-sm p-4 mb-6">
-            <h3 className="font-semibold text-gray-800 mb-2">👤 Customer Details</h3>
-            <p className="text-gray-600 text-sm">
-              Name: {sos.userId?.name}
-            </p>
-            <p className="text-gray-600 text-sm">
-              Phone: {sos.userId?.phone}
-            </p>
-            <p className="text-gray-600 text-sm">
-              Issue: {sos.issueType}
-            </p>
+            <h3 className="font-semibold text-gray-800 mb-2">
+              👤 Customer Details
+            </h3>
+            <p className="text-gray-600 text-sm">Name: {sos.userId?.name}</p>
+            <p className="text-gray-600 text-sm">Phone: {sos.userId?.phone}</p>
+            <p className="text-gray-600 text-sm">Issue: {sos.issueType}</p>
             {sos.description && (
               <p className="text-gray-600 text-sm">
                 Note: {sos.description}
@@ -159,16 +153,13 @@ export default function MechanicActivePage() {
           </div>
         )}
 
-        {/* Location sending status */}
         {sending && (
           <div className="bg-green-50 border border-green-300 text-green-700 px-4 py-3 rounded-lg mb-6 text-sm font-medium">
             📍 Sending your location to customer every 3 seconds...
           </div>
         )}
 
-        {/* Action buttons based on status */}
         <div className="space-y-3">
-
           {status === "ACCEPTED" && (
             <button
               onClick={() => updateStatus("EN_ROUTE")}
@@ -204,27 +195,53 @@ export default function MechanicActivePage() {
               💰 Generate Bill
             </button>
           )}
-
         </div>
 
-        {/* Instructions */}
         <div className="mt-6 bg-gray-100 rounded-xl p-4">
           <h3 className="font-semibold text-gray-700 mb-2">📋 Instructions</h3>
           {status === "ACCEPTED" && (
-            <p className="text-gray-600 text-sm">Press "Start Journey" when you begin travelling to the customer. Your live location will be shared with them.</p>
+            <p className="text-gray-600 text-sm">
+              Press "Start Journey" when you begin travelling to the customer.
+              Your live location will be shared with them.
+            </p>
           )}
           {status === "EN_ROUTE" && (
-            <p className="text-gray-600 text-sm">Your location is being shared with the customer. Press "I've Arrived" when you reach them.</p>
+            <p className="text-gray-600 text-sm">
+              Your location is being shared with the customer. Press "I've
+              Arrived" when you reach them.
+            </p>
           )}
           {status === "ARRIVED" && (
-            <p className="text-gray-600 text-sm">Complete the repair and press "Repair Completed" when done.</p>
+            <p className="text-gray-600 text-sm">
+              Complete the repair and press "Repair Completed" when done.
+            </p>
           )}
           {status === "COMPLETED" && (
-            <p className="text-gray-600 text-sm">Press "Generate Bill" to calculate and send the bill to the customer.</p>
+            <p className="text-gray-600 text-sm">
+              Press "Generate Bill" to calculate and send the bill to the
+              customer.
+            </p>
           )}
         </div>
-
       </div>
     </div>
+  );
+}
+
+
+function ActiveJobSkeleton() {
+  return (
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="text-gray-500 text-sm">Loading active job...</div>
+    </div>
+  );
+}
+
+
+export default function MechanicActivePage() {
+  return (
+    <Suspense fallback={<ActiveJobSkeleton />}>
+      <ActiveJobContent />
+    </Suspense>
   );
 }
