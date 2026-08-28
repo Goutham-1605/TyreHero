@@ -1,6 +1,7 @@
 const SosRequest = require("../models/SosRequest");
 const Shop = require("../models/shop");
 const haversineDistance = require("../utils/haversine");
+const devpulse = require("../utils/devpulse");
 
 
 const BASE_FARES = {
@@ -51,6 +52,19 @@ const generateBill = async (req, res) => {
 
     const distanceKm = haversineDistance(shopLat, shopLng, userLat, userLng);
 
+    if (isNaN(distanceKm)) {
+      devpulse.emit({
+        service: "billing",
+        eventType: "fare_calculation_error",
+        severity: "error",
+        message: "Haversine distance calculation failed — missing or invalid coordinates",
+        metadata: { sosId, shopId: shop._id.toString() },
+      });
+      return res.status(500).json({
+        message: "Failed to calculate distance — invalid location data"
+      });
+    }
+
  
     const rawTravelCharge = distanceKm * RATE_PER_KM;
     const distanceCharge = Math.max(rawTravelCharge, MINIMUM_TRAVEL_CHARGE);
@@ -72,6 +86,14 @@ const generateBill = async (req, res) => {
     sos.status = "BILLED";
     await sos.save();
 
+    devpulse.emit({
+      service: "billing",
+      eventType: "fare_calculated",
+      severity: "info",
+      message: `Bill generated: ₹${total.toFixed(2)} for ${sos.issueType} (${distanceKm.toFixed(2)}km)`,
+      metadata: { sosId, issueType: sos.issueType, distanceKm, total: parseFloat(total.toFixed(2)) },
+    });
+
 
     const { getIO } = require("../sockets/index");
     const io = getIO();
@@ -92,6 +114,13 @@ const generateBill = async (req, res) => {
       }
     });
   } catch (error) {
+    devpulse.emit({
+      service: "billing",
+      eventType: "bill_generation_error",
+      severity: "error",
+      message: `Bill generation failed: ${error.message}`,
+      metadata: { sosId: req.params.sosId },
+    });
     res.status(500).json({ message: "Failed to generate bill", error: error.message });
   }
 };
@@ -149,6 +178,14 @@ const markAsPaid = async (req, res) => {
         message: "Bill not found or already paid" 
       });
     }
+
+    devpulse.emit({
+      service: "billing",
+      eventType: "payment_received",
+      severity: "info",
+      message: `Payment received: ₹${sos.billing.total}`,
+      metadata: { sosId, amount: sos.billing.total },
+    });
 
     
     const { getIO } = require("../sockets/index");

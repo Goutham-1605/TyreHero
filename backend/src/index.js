@@ -1,3 +1,4 @@
+require("dotenv").config()
 const express = require("express")
 const http = require("http")
 const cors = require("cors")
@@ -9,13 +10,12 @@ const shopRoutes = require("./routes/shopRoutes");
 const sosRoutes = require("./routes/sosRoutes");
 const { initSocket } = require("./sockets/index");
 const e = require("express")
-require("dotenv").config()
 const connectDB = require("./config/db")
 
 const app = express()
 const httpServer = http.createServer(app)
 
-app.use(cors({origin: process.env.FRONTEND_URL || "http://localhost:3000", credentials : true}))
+app.use(cors({origin: process.env.FRONTEND_URL || "http://localhost:3000" , credentials : true}))
 app.use(helmet())
 app.use(morgan("dev"))
 app.use(express.json())

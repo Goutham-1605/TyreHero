@@ -1,6 +1,7 @@
 const { getIO } = require("../sockets/index");
 const SosRequest = require("../models/SosRequest");
 const Shop = require("../models/shop");
+const devpulse = require("../utils/devpulse");
 
 
 const createSos = async (req, res) => {
@@ -26,6 +27,13 @@ const createSos = async (req, res) => {
     console.log(`Found ${nearbyShops.length} nearby shops`);
 
     if (nearbyShops.length === 0) {
+      devpulse.emit({
+        service: "booking",
+        eventType: "no_mechanics_found",
+        severity: "warning",
+        message: `No mechanics found within 5km for issue type: ${issueType}`,
+        metadata: { issueType, maxDistanceMeters: 5000 },
+      });
       return res.status(404).json({ 
         message: "No mechanics available nearby. Try again in some time." 
       });
@@ -42,6 +50,14 @@ const createSos = async (req, res) => {
       status: "PENDING"
     });
 
+    devpulse.emit({
+      service: "booking",
+      eventType: "sos_created",
+      severity: "info",
+      message: `SOS created, ${nearbyShops.length} nearby shops notified`,
+      metadata: { sosId: sos._id.toString(), issueType, nearbyShopsCount: nearbyShops.length },
+    });
+
     
     const io = getIO();
     nearbyShops.forEach((shop) => {
@@ -56,6 +72,13 @@ const createSos = async (req, res) => {
       nearbyShops
     });
   } catch (error) {
+    devpulse.emit({
+      service: "booking",
+      eventType: "sos_creation_error",
+      severity: "error",
+      message: `SOS creation failed: ${error.message}`,
+      metadata: {},
+    });
     res.status(500).json({ message: "Failed to create SOS", error: error.message });
   }
 };
@@ -77,10 +100,25 @@ const acceptSos = async (req, res) => {
     );
 
     if (!sos) {
+      devpulse.emit({
+        service: "booking",
+        eventType: "match_conflict",
+        severity: "info",
+        message: "SOS already accepted by another mechanic before this one",
+        metadata: { sosId: id, shopId: shop._id.toString() },
+      });
       return res.status(409).json({ 
         message: "SOS already accepted by another mechanic" 
       });
     }
+
+    devpulse.emit({
+      service: "booking",
+      eventType: "mechanic_matched",
+      severity: "info",
+      message: "Mechanic matched to SOS request",
+      metadata: { sosId: id, shopId: shop._id.toString() },
+    });
 
   
     const io = getIO();
@@ -95,6 +133,13 @@ const acceptSos = async (req, res) => {
 
     res.json({ message: "SOS accepted! Head to the user location.", sos, shop });
   } catch (error) {
+    devpulse.emit({
+      service: "booking",
+      eventType: "sos_accept_error",
+      severity: "error",
+      message: `SOS accept failed: ${error.message}`,
+      metadata: {},
+    });
     res.status(500).json({ message: "Failed to accept SOS", error: error.message });
   }
 };
